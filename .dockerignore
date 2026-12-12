@@ -1,0 +1,14 @@
+# Liste d'autorisation du contexte envoyé à Docker : tout exclure, puis
+# réinclure uniquement les sources nécessaires à l'image web.
+# Sauvegardes, YAML et modules Anonymizer restent hors du build web.
+# Les YAML/modules sont fournis séparément par les montages de compose.yaml.
+# Référence : https://docs.docker.com/build/building/context/#dockerignore-files
+**
+!Dockerfile
+!requirements.txt
+!app.py
+# Réinclure le dossier parent ET son contenu pour permettre la traversée.
+!templates/
+!templates/**
+!static/
+!static/**
