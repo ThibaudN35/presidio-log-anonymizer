@@ -1,0 +1,45 @@
+# Registre des détecteurs : règles associant un type/score à un fragment.
+# Détecteur CHARGÉ ne signifie pas type DEMANDÉ : app.py limite chaque analyse à
+# IP_ADDRESS et HOSTNAME. Email/spaCy restent configurés pour d'autres demandes.
+# Référence : https://presidio.dataprivacystack.org/analyzer/recognizer_registry_provider/
+# Source des détecteurs natifs, révision de référence du projet :
+# https://github.com/data-privacy-stack/presidio/tree/5028ae0e98ed582273ebaaf1d5bb1e00183924b6/presidio-analyzer/presidio_analyzer/predefined_recognizers
+# Après édition de ce fichier monté : redémarrer Analyzer.
+supported_languages:
+  - en
+# Masque regex : 26 = IGNORECASE (2) + MULTILINE (8) + DOTALL (16).
+# Les expressions peuvent donc reconnaître aussi les lettres majuscules.
+global_regex_flags: 26
+recognizers:
+  # Règle native IPv4/IPv6 ; les positions désignent le texte d'origine.
+  # Pas de canonicalisation des variantes d'écriture IPv6 pour le compteur.
+  - name: IpRecognizer
+    type: predefined
+    supported_languages: [en]
+
+  # Disponible dans le registre ; non demandé par le filtre actuel de Flask.
+  - name: EmailRecognizer
+    type: predefined
+    supported_languages: [en]
+
+  # Détections du modèle linguistique ; même distinction registre/requête.
+  - name: SpacyRecognizer
+    type: predefined
+    supported_languages: [en]
+
+  # Règle générique : adapte-la à tes suffixes pour réduire les faux positifs.
+  # Les noms courts sans point nécessitent une règle ou une deny_list dédiée.
+  - name: FqdnRecognizer
+    type: custom
+    supported_language: en
+    # HOSTNAME est notre étiquette locale, réutilisée dans le filtre et les alias.
+    supported_entity: HOSTNAME
+    patterns:
+      - name: fqdn
+        # Motif générique de nom DNS avec au moins un point.
+        # Gardes aux extrémités : évitent certaines correspondances partielles,
+        # notamment après @ ; ce n'est pas une validation complète du DNS.
+        # Les groupes bornent la longueur des labels et permettent les tirets internes.
+        regex: '(?<![\w@.-])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?\.?(?![\w.-])'
+        # Score fixe de cette règle, supérieur au seuil 0.5 d'analyzer.yaml.
+        score: 0.85
