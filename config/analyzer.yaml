@@ -1,0 +1,9 @@
+# Configuration générale chargée au démarrage d'Analyzer.
+# Référence : https://presidio.dataprivacystack.org/analyzer/analyzer_engine_provider/
+# Après édition : redémarrer Analyzer ; aucun build nécessaire pour ces YAML montés.
+# Flask utilise language=en ; cela ne traduit pas le texte soumis.
+supported_languages:
+  - en
+# Seuil de rétention des détections, sur une échelle de 0 à 1.
+# Le score n'est pas une garantie ; augmenter le seuil peut manquer des entités.
+default_score_threshold: 0.5
