@@ -1,0 +1,8 @@
+# Dépendances DIRECTES de l'application web, installées dans son venv au build.
+# Presidio/spaCy restent dans les images officielles distinctes.
+# == fige ces versions directes, pas toutes leurs dépendances transitives.
+# Référence : https://pip.pypa.io/en/stable/reference/requirements-file-format/
+# Serveur web, routes, rendu du HTML et réponses JSON.
+Flask==3.1.3
+# Client HTTP utilisé par Flask pour joindre les deux API Presidio.
+requests==2.34.2
