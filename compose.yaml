@@ -1,0 +1,100 @@
+# Trois services : interface Flask, détection Analyzer, remplacement Anonymizer.
+# Les noms de services sont aussi leurs noms DNS sur le réseau partagé.
+# Référence services : https://docs.docker.com/reference/compose-file/services/
+# Référence réseau : https://docs.docker.com/compose/how-tos/networking/
+# Configuration Presidio :
+# https://presidio.dataprivacystack.org/analyzer/analyzer_engine_provider/
+name: flask-presidio
+services:
+  # Seul service construit localement ; le Python et le HTML sont copiés au build.
+  app:
+    build: .
+    environment:
+      # URL de base sans endpoint. L'orthographe ANALIZER_ADDR est volontaire.
+      # Adresses utilisées depuis Flask, pas depuis le navigateur.
+      ANALIZER_ADDR: http://analyzer:3000
+      ANONYMIZER_ADDR: http://anonymizer:3000
+    # Hôte:conteneur : accès local sur 5001, Flask interne sur 5000.
+    ports:
+    - 127.0.0.1:5001:5000
+    # Attend les sondes au départ ; ne relance pas Flask si une API tombe ensuite.
+    depends_on:
+      analyzer:
+        condition: service_healthy
+      anonymizer:
+        condition: service_healthy
+    networks:
+    - default
+    - presidio
+  # API de détection : renvoie types/positions. latest évolue au prochain pull.
+  # Les modèles disponibles dépendent du contenu de l'image officielle récupérée.
+  analyzer:
+    image: ghcr.io/data-privacy-stack/presidio-analyzer:latest
+    environment:
+      PORT: '3000'
+      # Chemins DANS le conteneur ; fichiers fournis par le montage ./config.
+      ANALYZER_CONF_FILE: /config/analyzer.yaml
+      NLP_CONF_FILE: /config/nlp.yaml
+      RECOGNIZER_REGISTRY_CONF_FILE: /config/recognizers.yaml
+      # Évite le téléchargement de la liste de suffixes publics par tldextract.
+      # Ce n'est pas un mode air gap global et cela n'installe aucun modèle.
+      TLDEXTRACT_PUBLIC_SUFFIX_LIST_URLS: ''
+    volumes:
+    # Montage hôte:conteneur:lecture seule ; redémarrer Analyzer après édition des YAML.
+    - ./config:/config:ro
+    # Sonde exécutée DANS ce conteneur. ProxyHandler({}) ignore les proxys éventuels.
+    # start_period tolère le temps de démarrage avant de compter les échecs.
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request as u; u.build_opener(u.ProxyHandler({})).open('http://127.0.0.1:3000/health', timeout=2)
+      interval: 5s
+      timeout: 3s
+      start_period: 60s
+      retries: 12
+    networks:
+    - presidio
+  # API de remplacement : conserve l'image officielle, complète son moteur au runtime.
+  anonymizer:
+    image: ghcr.io/data-privacy-stack/presidio-anonymizer:latest
+    environment:
+      PORT: '3000'
+      # Rend les modules du dossier monté importables par le Python de cette image.
+      PYTHONPATH: /app/numbered
+    # Sonde exécutée DANS ce conteneur. ProxyHandler({}) ignore les proxys éventuels.
+    # start_period tolère le temps de démarrage avant de compter les échecs.
+    healthcheck:
+      test:
+      - CMD
+      - python
+      - -c
+      - import urllib.request as u; u.build_opener(u.ProxyHandler({})).open('http://127.0.0.1:3000/health', timeout=2)
+      interval: 5s
+      timeout: 3s
+      start_period: 10s
+      retries: 12
+    networks:
+    - presidio
+    volumes:
+    # Python monté, pas construit dans une image personnalisée.
+    # Redémarrer Anonymizer après modification de ces modules pour les recharger.
+    - ./anonymizer:/app/numbered:ro
+    # Gunicorn démarre un worker et appelle create_app dans numbered_service.py.
+    # Cette fonction garde le serveur REST officiel et y enregistre le compteur.
+    command:
+    - gunicorn
+    - -w
+    - '1'
+    - -b
+    - 0.0.0.0:3000
+    - numbered_service:create_app()
+# Flask rejoint les deux réseaux ; les API Presidio seulement presidio.
+# Sans port publié, les API restent joignables depuis Flask par leur DNS interne.
+# Le réseau default de Flask permet encore une sortie réseau : pas d'air gap global.
+networks:
+  default: {}
+  presidio:
+    # Réseau isolé de l'extérieur : les modèles doivent déjà être disponibles.
+    internal: true
