@@ -1,0 +1,10 @@
+# Sélection du moteur de traitement du langage (NLP) : spaCy uniquement.
+# Référence : https://presidio.dataprivacystack.org/analyzer/analyzer_engine_provider/
+# Le modèle est un paquet qui doit être disponible dans l'image, pas dans ce YAML.
+# Un modèle absent peut déclencher son acquisition au démarrage : en environnement
+# isolé, il doit être préparé à l'avance.
+nlp_engine_name: spacy
+models:
+  - lang_code: en
+    # Modèle anglais choisi pour ce lab ; cohérent avec language=en côté Flask.
+    model_name: en_core_web_lg
