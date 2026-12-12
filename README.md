@@ -11,10 +11,7 @@ profils infra, avec des liens vers les documentations et sources officielles.
 
 ## Construire et démarrer
 
-Depuis `/Users/thibaud/workspace/atelier/flask` :
-
 ```sh
-cd /Users/thibaud/workspace/atelier/flask
 docker compose pull analyzer anonymizer
 docker compose build app
 docker compose up -d --no-build --pull never --wait
