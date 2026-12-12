@@ -1,0 +1,73 @@
+<!doctype html>
+{# Page rendue par Flask ; le JavaScript s'exécute ensuite dans le navigateur.
+   Référence : https://flask.palletsprojects.com/en/stable/patterns/javascript/
+   Référence JS : https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch
+   Les commentaires Jinja comme celui-ci ne sont pas envoyés au navigateur. #}
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anonymisation de texte</title>
+  {# url_for génère l'URL du CSS servi par Flask depuis static/ ; aucun CDN. #}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
+</head>
+<body class="bg-light">
+  <main class="container py-5">
+    <h1 class="mb-4">Anonymisation de texte</h1>
+    {# Bootstrap place les zones côte à côte sur écran moyen ou grand.
+       Les id servent au JavaScript ; les classes servent à la mise en forme. #}
+    <div class="row g-4">
+      <div class="col-md-6">
+        <label for="texte-source" class="form-label fw-bold">Texte à anonymiser</label>
+        <textarea id="texte-source" class="form-control" rows="12"
+                  placeholder="Colle ton texte ici…"></textarea>
+      </div>
+      <div class="col-md-6">
+        <label for="texte-resultat" class="form-label fw-bold">Résultat</label>
+        {# readonly interdit la saisie manuelle, mais permet de sélectionner/copier. #}
+        <textarea id="texte-resultat" class="form-control" rows="12" readonly></textarea>
+      </div>
+    </div>
+    <div class="text-center mt-4">
+      <button id="bouton-anonymiser" type="button" class="btn btn-primary px-5">Anonymiser</button>
+    </div>
+  </main>
+  <script>
+    // Ces variables désignent les éléments de la page, pas leurs textes actuels.
+    // La valeur d'une zone de saisie se lit et s'écrit avec .value.
+    const source = document.getElementById("texte-source");
+    const resultat = document.getElementById("texte-resultat");
+    const bouton = document.getElementById("bouton-anonymiser");
+
+    // Aucun appel au chargement : ce traitement commence seulement au clic.
+    // async/await attend les réponses sans recharger toute la page.
+    bouton.addEventListener("click", async () => {
+      // Empêche les clics multiples pendant la requête et efface l'ancien résultat.
+      bouton.disabled = true;
+      resultat.value = "";
+      try {
+        // URL relative : appel à Flask sur la même origine que cette page.
+        // Le navigateur ne contacte pas directement les API internes de Presidio.
+        // JSON.stringify transforme l'objet JavaScript en corps JSON.
+        const response = await fetch("/anonymize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: source.value })
+        });
+        // fetch ne lève pas d'erreur réseau pour un simple statut HTTP 4xx/5xx.
+        // On lit donc le JSON puis on vérifie explicitement response.ok.
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Erreur pendant l’anonymisation.");
+        // Affiche du texte dans le textarea, sans l'interpréter comme du HTML.
+        resultat.value = data.text;
+      // Reçoit les erreurs réseau et celles levées par le contrôle du statut HTTP.
+      } catch (error) {
+        alert(error.message);
+      // Réactive le bouton après un succès comme après une erreur.
+      } finally {
+        bouton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
